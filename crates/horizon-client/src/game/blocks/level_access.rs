@@ -161,10 +161,10 @@ impl LevelAccess for GameLevel<'_> {
         }
         (!cancel).then_some(new_state)
     }
-    fn allow_fluid_tick(&self, pos: BlockPos, fluid: &'static str) -> bool {
+    fn allow_fluid_tick(&mut self, ticks: &mut Ticks, pos: BlockPos, fluid: &'static str) -> bool {
         let mut cancel = false;
         if self.native_authoritative {
-            self.native_fluid_tick(self.dimension, pos, fluid, &mut cancel);
+            self.native_fluid_tick(ticks, self.dimension, pos, fluid, &mut cancel);
         }
         !cancel
     }

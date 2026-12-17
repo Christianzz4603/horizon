@@ -336,7 +336,12 @@ impl LevelAccess for TestLevel {
     fn emit(&mut self, event: LevelEvent) {
         self.events.push(event);
     }
-    fn allow_fluid_tick(&self, pos: BlockPos, _fluid: &'static str) -> bool {
+    fn allow_fluid_tick(
+        &mut self,
+        _ticks: &mut Ticks,
+        pos: BlockPos,
+        _fluid: &'static str,
+    ) -> bool {
         self.fluid_asks.set(self.fluid_asks.get() + 1);
         !self.guarded.contains(&pos)
     }

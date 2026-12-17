@@ -3,23 +3,25 @@ use super::*;
 impl GameLevel<'_> {
     /// The fluid at `pos` is about to run its scheduled tick (`FlowingFluid.tick`). `fluid` is
     /// `water`, `lava` or a mod fluid's id. Set `cancel` and the tick does nothing at all: no
-    /// level change, no spreading and no new tick. Server-side.
+    /// level change, no spreading and no new tick. The level host writes blocks and
+    /// schedules ticks. Server-side.
     #[inline(always)]
     pub(in crate::game) fn native_fluid_tick(
-        &self,
+        &mut self,
+        ticks: &mut Ticks,
         dimension: LevelDimension,
         pos: BlockPos,
         fluid: &str,
         cancel: &mut bool,
     ) {
-        self.fire_fluid_tick(dimension, pos, fluid, cancel);
+        self.fire_fluid_tick(ticks, dimension, pos, fluid, cancel);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mod_api::{FluidTickEvent, Hooks, LevelHost, Registrar};
+    use mod_api::{FluidTickEvent, Hooks, LevelWriteHost, Registrar};
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
@@ -29,11 +31,16 @@ mod tests {
     #[mod_api::__subscriptions]
     impl Hooks for CancelWater {
         fn register(&self, _: &mut dyn Registrar, _: &mod_api::RegistrationContext) {}
-        fn fluid_tick(&self, _: &dyn LevelHost, event: &mut FluidTickEvent<'_>) -> mod_api::Flow {
+        fn fluid_tick(
+            &self,
+            level: &mut dyn LevelWriteHost,
+            event: &mut FluidTickEvent<'_>,
+        ) -> mod_api::Flow {
             assert_eq!(event.dimension, LevelDimension::Overworld);
             assert_eq!(event.pos, BlockPos::new(5, 64, 7));
             assert_eq!(event.fluid, "water");
             self.0.fetch_add(1, Ordering::SeqCst);
+            assert!(level.schedule_fluid_tick([5, 64, 7], "water", 5));
             mod_api::Flow::Cancel
         }
     }
@@ -67,18 +74,18 @@ mod tests {
                 game.with_level(|behaviours, level, ticks| {
                     level.native_authoritative = true;
                     assert!(!horizon_world::level::LevelAccess::allow_fluid_tick(
-                        level, pos, "water"
+                        level, ticks, pos, "water"
                     ));
                     let before = ticks.fluids.count();
                     behaviours.scheduled_fluid_tick(level, ticks, pos);
                     assert_eq!(
                         ticks.fluids.count(),
                         before,
-                        "cancel adds no scheduled tick"
+                        "the mod's tick is already queued, and vanilla adds none"
                     );
                     level.native_authoritative = false;
                     assert!(horizon_world::level::LevelAccess::allow_fluid_tick(
-                        level, pos, "water"
+                        level, ticks, pos, "water"
                     ));
                 });
                 assert_eq!(game.world.block(pos.x, pos.y, pos.z), flowing);

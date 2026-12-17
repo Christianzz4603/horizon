@@ -110,7 +110,12 @@ impl LevelAccess for Cells {
     fn emit(&mut self, _event: horizon_world::level::LevelEvent) {
         self.events += 1;
     }
-    fn allow_fluid_tick(&self, _pos: BlockPos, _fluid: &'static str) -> bool {
+    fn allow_fluid_tick(
+        &mut self,
+        _ticks: &mut Ticks,
+        _pos: BlockPos,
+        _fluid: &'static str,
+    ) -> bool {
         self.fluid_asks.set(self.fluid_asks.get() + 1);
         true
     }

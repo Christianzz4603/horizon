@@ -529,8 +529,13 @@ pub trait LevelAccess: BlockEntityNeighbors {
     }
     /// Whether the fluid at `pos` may run its scheduled tick (`FlowingFluid.tick`): a native mod
     /// that simulates a fluid itself refuses, and the tick changes nothing and schedules nothing.
-    /// The default allows.
-    fn allow_fluid_tick(&self, _pos: BlockPos, _fluid: &'static str) -> bool {
+    /// The default allows. The mod may write blocks and schedule ticks while it is asked.
+    fn allow_fluid_tick(
+        &mut self,
+        _ticks: &mut Ticks,
+        _pos: BlockPos,
+        _fluid: &'static str,
+    ) -> bool {
         true
     }
     fn allow_fluid_level_change(

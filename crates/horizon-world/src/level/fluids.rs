@@ -804,9 +804,20 @@ impl<L: LevelAccess + ?Sized> Sim<'_, L> {
             FluidKind::Mod(_) | FluidKind::ModFlowing(_) => kind.name(),
             FluidKind::Empty => return false,
         };
-        if !self.level.allow_fluid_tick(pos, name) {
+        if !self.level.allow_fluid_tick(self.ticks, pos, name) {
             return false;
         }
+        // The hook may have written here. A tick it left running continues with the fluid
+        // as it is now, and ends if that is another fluid.
+        let current = self.state(pos);
+        if current != state {
+            state = current;
+            fluid = self.b.fluid(state);
+            if !fluid.kind().same_family(kind) {
+                return false;
+            }
+        }
+        let kind = fluid.kind();
         if suppressed || self.level.template_suppressed(state) {
             return true;
         }
